@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dengue Predictor ML Terminal</title>
+    <style>
+        :root { --primary: #378ADD; --bg: #f0f4f8; --border: #d1d9e0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        body { background: var(--bg); padding: 2rem 1rem; color: #333; line-height: 1.5; }
+        .wrapper { max-width: 1000px; margin: 0 auto; }
+
+        h2 { margin-bottom: 8px; color: #1a1a1a; }
+        .desc { font-size: 13px; color: #666; margin-bottom: 24px; }
+
+        .card { 
+            background: #fff; 
+            border: 1px solid var(--border); 
+            border-radius: 12px; 
+            padding: 1.5rem; 
+            margin-bottom: 1.2rem; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02); 
+        }
+
+        .card-h { 
+            font-size: 11px; 
+            font-weight: 700; 
+            text-transform: uppercase; 
+            color: #888; 
+            margin-bottom: 1.5rem; 
+            letter-spacing: 0.8px; 
+            border-bottom: 1px solid #f0f0f0; 
+            padding-bottom: 8px; 
+        }
+        .grid-responsive { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); 
+            gap: 15px; 
+        }
+
+        .grid-symptoms {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 10px;
+        }
+
+        .field { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 11px; font-weight: 600; color: #444; }
+        
+        input, select { 
+            padding: 10px 12px; 
+            border: 1px solid var(--border); 
+            border-radius: 8px; 
+            font-size: 14px; 
+            background: #fafafa; 
+            transition: all 0.2s ease; 
+            width: 100%;
+        }
+
+        input:focus, select:focus { 
+            border-color: var(--primary); 
+            background: #fff; 
+            outline: none; 
+            box-shadow: 0 0 0 3px rgba(55,138,221,0.15); 
+        }
+
+        /* Triệu chứng */
+        .check-item { 
+            display: flex; align-items: center; gap: 10px; padding: 12px; 
+            border: 1px solid var(--border); border-radius: 10px; 
+            cursor: pointer; font-size: 13.5px; transition: 0.2s; background: #fff;
+        }
+        .check-item:hover { border-color: var(--primary); background: #f9fbff; }
+        .check-item.active { 
+            border-color: var(--primary); 
+            background: #eef6ff; 
+            color: var(--primary); 
+            font-weight: 600; 
+            box-shadow: inset 0 0 0 1px var(--primary);
+        }
+        
+        /* Nút bấm */
+        .actions { display: flex; gap: 12px; margin-top: 2rem; }
+        button { 
+            flex: 1; padding: 18px; border-radius: 12px; border: none; 
+            font-weight: 700; cursor: pointer; transition: 0.3s; 
+            text-transform: uppercase; font-size: 14px; letter-spacing: 0.5px;
+        }
+        .btn-ml { background: var(--primary); color: white; box-shadow: 0 4px 15px rgba(55,138,221,0.3); }
+        .btn-ml:hover { background: #2b74bc; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(55,138,221,0.4); }
+        .btn-reset { background: #dee2e6; color: #495057; }
+        .btn-reset:hover { background: #ced4da; }
+
+        /* Output JSON */
+        #ml-output { margin-top: 2rem; display: none; animation: slideUp 0.4s ease-out; }
+        pre { 
+            background: #1e1e1e; color: #9cdcfe; padding: 20px; 
+            border-radius: 12px; font-size: 13px; line-height: 1.6; 
+            overflow-x: auto; border: 1px solid #333; 
+        }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <h2 style="margin-bottom: 8px;">Dengue Predictor by <span style="color:var(--primary)">Deep Learning</span></h2>
+    <p class="desc">Nghiên cứu xây dựng mô hình học sâu hỗ trợ chẩn đoán sớm sốt xuất huyết Dengue dựa trên các thông số xét nghiệm tổng phân tích tế bào máu (CBC).</p>
+
+    <!-- 1. Patient Metadata -->
+    <div class="card">
+        <div class="card-h">Thông tin bệnh nhân & Giới tính</div>
+        <div class="grid-responsive">
+            <div class="field">
+                <label>Tuổi (Age)</label>
+                <input type="number" id="age" placeholder="VD: 25">
+            </div>
+            <div class="field">
+                <label>Giới tính (Sex)</label>
+                <select id="sex">
+                    <option value="1">Nam (Male)</option>
+                    <option value="0">Nữ (Female)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Ngày bệnh (Day)</label>
+                <input type="number" id="day" placeholder="1-14">
+            </div>
+        </div>
+        
+        <div style="margin: 25px 0 12px 0;"><label>Dấu hiệu lâm sàng (Binary features)</label></div>
+        <div class="grid-symptoms">
+            <div class="check-item" data-id="fever" onclick="toggle(this)">Sốt cao ≥ 38.5°C</div>
+            <div class="check-item" data-id="headache" onclick="toggle(this)">Đau đầu dữ dội</div>
+            <div class="check-item" data-id="eyepain" onclick="toggle(this)">Đau hốc mắt</div>
+            <div class="check-item" data-id="myalgia" onclick="toggle(this)">Đau cơ / khớp</div>
+            <div class="check-item" data-id="rash" onclick="toggle(this)">Phát ban da</div>
+            <div class="check-item" data-id="nausea" onclick="toggle(this)">Buồn nôn / Nôn</div>
+            <div class="check-item" data-id="bleeding" onclick="toggle(this)">Xuất huyết niêm mạc</div>
+            <div class="check-item" data-id="abdominal" onclick="toggle(this)">Đau bụng vùng gan</div>
+            <div class="check-item" data-id="lethargy" onclick="toggle(this)">Vật vã / Lừ đừ</div>
+            <div class="check-item" data-id="vomitblood" onclick="toggle(this)">Nôn máu / Tiêu máu</div>
+        </div>
+    </div>
+
+    <!-- 2. WBC Section -->
+    <div class="card">
+        <div class="card-h">Dòng Bạch cầu (WBC)</div>
+        <div class="grid-responsive">
+            <div class="field"><label>WBC (10³/µL)</label><input type="number" id="WBC" step="0.1"></div>
+            <div class="field"><label>LYM (%)</label><input type="number" id="LYMp" step="0.1"></div>
+            <div class="field"><label>MID (%)</label><input type="number" id="MIDp" step="0.1"></div>
+            <div class="field"><label>NEUT (%)</label><input type="number" id="NEUTp" step="0.1"></div>
+            <div class="field"><label>LYM (#)</label><input type="number" id="LYMn" step="0.01"></div>
+            <div class="field"><label>MID (#)</label><input type="number" id="MIDn" step="0.01"></div>
+            <div class="field"><label>NEUT (#)</label><input type="number" id="NEUTn" step="0.01"></div>
+        </div>
+    </div>
+
+    <!-- 3. RBC Section -->
+    <div class="card">
+        <div class="card-h">Dòng Hồng cầu (RBC)</div>
+        <div class="grid-responsive">
+            <div class="field"><label>RBC (10⁶/µL)</label><input type="number" id="RBC" step="0.01"></div>
+            <div class="field"><label>HGB (g/dL)</label><input type="number" id="HGB" step="0.1"></div>
+            <div class="field"><label>HCT (%)</label><input type="number" id="HCT" step="0.1"></div>
+            <div class="field"><label>MCV (fL)</label><input type="number" id="MCV" step="0.1"></div>
+            <div class="field"><label>MCH (pg)</label><input type="number" id="MCH" step="0.1"></div>
+            <div class="field"><label>MCHC (g/dL)</label><input type="number" id="MCHC" step="0.1"></div>
+            <div class="field"><label>RDW-SD (fL)</label><input type="number" id="RDWSD" step="0.1"></div>
+            <div class="field"><label>RDW-CV (%)</label><input type="number" id="RDWCV" step="0.1"></div>
+        </div>
+    </div>
+
+    <!-- 4. PLT Section -->
+    <div class="card">
+        <div class="card-h">Dòng Tiểu cầu (Platelets)</div>
+        <div class="grid-responsive">
+            <div class="field"><label>PLT (10³/µL)</label><input type="number" id="PLT"></div>
+            <div class="field"><label>MPV (fL)</label><input type="number" id="MPV" step="0.1"></div>
+            <div class="field"><label>PDW (fL)</label><input type="number" id="PDW" step="0.1"></div>
+            <div class="field"><label>PCT (%)</label><input type="number" id="PCT" step="0.001"></div>
+            <div class="field"><label>PLCR (%)</label><input type="number" id="PLCR" step="0.1"></div>
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="btn-ml" onclick="processData()">Phân tích bằng Model ML</button>
+        <button class="btn-reset" onclick="location.reload()">Làm mới dữ liệu</button>
+    </div>
+
+    <div id="ml-output">
+        <div class="card" style="background: #1e1e1e; border: none;">
+            <div class="card-h" style="color: #4ec9b0; border-color: #333;">Data Vector Ready</div>
+            <pre id="json-result"></pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    const symptoms = new Set();
+    
+    function toggle(el) {
+        const id = el.dataset.id;
+        if (symptoms.has(id)) { 
+            symptoms.delete(id); 
+            el.classList.remove('active'); 
+        } else { 
+            symptoms.add(id); 
+            el.classList.add('active'); 
+        }
+    }
+
+    function g(id) {
+        const v = document.getElementById(id).value;
+        return v === "" ? null : parseFloat(v);
+    }
+
+    function processData() {
+        const payload = {
+            age: g('age'),
+            sex: parseInt(document.getElementById('sex').value),
+            day: g('day'),
+            
+            // 10 Triệu chứng
+            s_fever: symptoms.has('fever') ? 1 : 0,
+            s_headache: symptoms.has('headache') ? 1 : 0,
+            s_eyepain: symptoms.has('eyepain') ? 1 : 0,
+            s_myalgia: symptoms.has('myalgia') ? 1 : 0,
+            s_rash: symptoms.has('rash') ? 1 : 0,
+            s_nausea: symptoms.has('nausea') ? 1 : 0,
+            s_bleeding: symptoms.has('bleeding') ? 1 : 0,
+            s_abdominal: symptoms.has('abdominal') ? 1 : 0,
+            s_lethargy: symptoms.has('lethargy') ? 1 : 0,
+            s_vomitblood: symptoms.has('vomitblood') ? 1 : 0,
+            
+            // CBC Full (21 chỉ số)
+            wbc: g('WBC'), lym_p: g('LYMp'), mid_p: g('MIDp'), neut_p: g('NEUTp'),
+            lym_n: g('LYMn'), mid_n: g('MIDn'), neut_n: g('NEUTn'),
+            rbc: g('RBC'), hgb: g('HGB'), hct: g('HCT'), mcv: g('MCV'),
+            mch: g('MCH'), mchc: g('MCHC'), rdw_sd: g('RDWSD'), rdw_cv: g('RDWCV'),
+            plt: g('PLT'), mpv: g('MPV'), pdw: g('PDW'), pct: g('PCT'), plcr: g('PLCR')
+        };
+
+        const outputDiv = document.getElementById('ml-output');
+        const pre = document.getElementById('json-result');
+
+        outputDiv.style.display = 'block';
+        pre.textContent = JSON.stringify(payload, null, 4);
+        
+        outputDiv.scrollIntoView({ behavior: 'smooth' });
+
+        // Chỗ này gọi model:
+        // myModel.predict(payload);
+    }
+</script>
+
+</body>
+</html>
