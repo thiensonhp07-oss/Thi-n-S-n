@@ -1,2 +1,2 @@
-# Thi-n-S-n
+# Dengue
 Dengue Predictor by Deep Learning
